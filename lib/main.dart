@@ -74,6 +74,28 @@ class _HomePageState extends State<HomePage> {
     if(ok==true&&c.text.trim().isNotEmpty){setState(()=>decks.add(Deck(c.text.trim())));await _save();}
   }
   Future<void> _open(Deck d) async {await Navigator.push(context,MaterialPageRoute(builder:(_)=>DeckPage(deck:d,onChanged:(){setState((){});_save();})));if(mounted){setState((){});await _save();}}
+  Future<void> _deleteDeck(Deck deck) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.delete_outline_rounded, size: 30),
+        title: const Text('Delete deck?'),
+        content: Text('Delete "${deck.name}" and all ${deck.cards.length} flashcards inside it? This action cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete deck'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      setState(() => decks.remove(deck));
+      await _save();
+    }
+  }
   @override Widget build(BuildContext context){
     final dark=Theme.of(context).brightness==Brightness.dark;
     return Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.psychology_alt_rounded,color:cyan,size:30),SizedBox(width:9),Text('FlashMind',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:-.5))]),actions:[IconButton(onPressed:()=>showAboutDialog(context:context,applicationName:'FlashMind',applicationVersion:'1.0.0',children:const [Text('Learn smarter. Remember longer.')]),icon:const Icon(Icons.info_outline))]),
@@ -84,7 +106,49 @@ class _HomePageState extends State<HomePage> {
           Row(children:[_metric('DECKS','${decks.length}'),const SizedBox(width:28),_metric('CARDS','$total'),const SizedBox(width:28),_metric('LEARNED','$learned')]) ])),
         const SizedBox(height:25),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Your library',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800)),Text('${decks.length} decks')]),const SizedBox(height:12),
         if(decks.isEmpty)Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(color:dark?const Color(0xFF14223A):Colors.white,borderRadius:BorderRadius.circular(22)),child:Column(children:[const Icon(Icons.style_outlined,size:42,color:cyan),const SizedBox(height:12),const Text('No decks yet',style:TextStyle(fontWeight:FontWeight.w700,fontSize:17)),const SizedBox(height:5),const Text('Create your first deck and add a few cards.',textAlign:TextAlign.center),const SizedBox(height:14),FilledButton.icon(onPressed:_newDeck,icon:const Icon(Icons.add),label:const Text('Create deck'))]))
-        else ...decks.map((d)=>Card(elevation:0,color:dark?const Color(0xFF14223A):Colors.white,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(20)),child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:8),leading:const CircleAvatar(backgroundColor:Color(0x2212BDEB),child:Icon(Icons.style,color:navy)),title:Text(d.name,style:const TextStyle(fontWeight:FontWeight.w700)),subtitle:Text('${d.cards.length} cards • ${d.cards.where((c)=>c.known>0).length} learned'),trailing:const Icon(Icons.chevron_right),onTap:()=>_open(d))))
+        else ...decks.map((d) {
+          final learnedInDeck = d.cards.where((c) => c.known > 0).length;
+          final progress = d.cards.isEmpty ? 0.0 : learnedInDeck / d.cards.length;
+          return Card(
+            elevation: 0,
+            color: dark ? const Color(0xFF14223A) : Colors.white,
+            margin: const EdgeInsets.only(bottom: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _open(d),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 8, 14),
+                child: Row(children: [
+                  const CircleAvatar(
+                    radius: 23,
+                    backgroundColor: Color(0x2212BDEB),
+                    child: Icon(Icons.style_rounded, color: cyan),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    const SizedBox(height: 4),
+                    Text('${d.cards.length} cards  •  $learnedInDeck learned',
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    const SizedBox(height: 9),
+                    ClipRRect(borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(value: progress, minHeight: 5)),
+                  ])),
+                  IconButton(
+                    tooltip: 'Deck options',
+                    onPressed: () => _deleteDeck(d),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const Icon(Icons.chevron_right_rounded),
+                  const SizedBox(width: 4),
+                ]),
+              ),
+            ),
+          );
+        })
       ]));
   }
   Widget _metric(String l,String v)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(v,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w800)),Text(l,style:const TextStyle(color:Color(0xFFB8C8E1),fontSize:10,letterSpacing:1.1,fontWeight:FontWeight.w700))]);
