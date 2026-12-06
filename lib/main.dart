@@ -15,10 +15,32 @@ class FlashMindApp extends StatelessWidget {
 }
 
 class FlashCard {
-  String front, back; int known, reviews;
-  FlashCard(this.front, this.back, {this.known=0, this.reviews=0});
-  Map<String,dynamic> toJson()=>{'front':front,'back':back,'known':known,'reviews':reviews};
-  factory FlashCard.fromJson(Map<String,dynamic> j)=>FlashCard(j['front']??'',j['back']??'',known:j['known']??0,reviews:j['reviews']??0);
+  String front, back;
+  int known, reviews, intervalDays;
+  double easeFactor;
+  DateTime? dueAt;
+  FlashCard(this.front, this.back, {this.known=0, this.reviews=0, this.intervalDays=0, this.easeFactor=2.5, this.dueAt});
+  bool get isDue => dueAt == null || !dueAt!.isAfter(DateTime.now());
+  void review(bool remembered) {
+    reviews++;
+    if (!remembered) {
+      known = 0;
+      intervalDays = 0;
+      easeFactor = (easeFactor - 0.2).clamp(1.3, 3.0).toDouble();
+      dueAt = DateTime.now().add(const Duration(minutes: 10));
+    } else {
+      known++;
+      intervalDays = intervalDays == 0 ? 1 : intervalDays == 1 ? 3 : (intervalDays * easeFactor).round();
+      easeFactor = (easeFactor + 0.05).clamp(1.3, 3.0).toDouble();
+      dueAt = DateTime.now().add(Duration(days: intervalDays));
+    }
+  }
+  Map<String,dynamic> toJson()=>{'front':front,'back':back,'known':known,'reviews':reviews,'intervalDays':intervalDays,'easeFactor':easeFactor,'dueAt':dueAt?.millisecondsSinceEpoch};
+  factory FlashCard.fromJson(Map<String,dynamic> j)=>FlashCard(
+    j['front']??'', j['back']??'', known:j['known']??0, reviews:j['reviews']??0,
+    intervalDays:j['intervalDays']??0, easeFactor:(j['easeFactor']??2.5).toDouble(),
+    dueAt:j['dueAt']==null?null:DateTime.fromMillisecondsSinceEpoch(j['dueAt'])
+  );
 }
 class Deck {
   String name; List<FlashCard> cards;
@@ -79,21 +101,28 @@ class _DeckPageState extends State<DeckPage>{
     final ok=await showDialog<bool>(context:context,builder:(x)=>AlertDialog(title:const Text('Add flashcard'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:f,decoration:const InputDecoration(labelText:'Front / Question')),const SizedBox(height:10),TextField(controller:b,maxLines:3,decoration:const InputDecoration(labelText:'Back / Answer'))]),actions:[TextButton(onPressed:()=>Navigator.pop(x,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(x,true),child:const Text('Save'))]));
     if(ok==true&&f.text.trim().isNotEmpty&&b.text.trim().isNotEmpty){setState(()=>widget.deck.cards.add(FlashCard(f.text.trim(),b.text.trim())));widget.onChanged();}
   }
-  void _study()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StudyPage(deck:widget.deck,onChanged:(){setState((){});widget.onChanged();}))).then((_){setState((){});widget.onChanged();});
+  void _study() {
+    final due = widget.deck.cards.where((c) => c.isDue).toList();
+    if (due.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No cards due right now. Come back later.')));
+      return;
+    }
+    Navigator.push(context,MaterialPageRoute(builder:(_)=>StudyPage(cards:due,onChanged:(){setState((){});widget.onChanged();}))).then((_){setState((){});widget.onChanged();});
+  }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.deck.name),actions:[IconButton(onPressed:_add,icon:const Icon(Icons.add))]),floatingActionButton:FloatingActionButton.extended(onPressed:_add,icon:const Icon(Icons.add),label:const Text('Add card')),body:ListView(padding:const EdgeInsets.all(18),children:[
-    Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${widget.deck.cards.length} flashcards',style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w800)),const SizedBox(height:6),Text('${widget.deck.cards.where((c)=>c.known>0).length} learned',style:const TextStyle(color:Color(0xFFCAD6EA))),const SizedBox(height:18),FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:cyan,foregroundColor:navy),onPressed:widget.deck.cards.isEmpty?null:_study,icon:const Icon(Icons.play_arrow),label:const Text('Start learning'))])),
+    Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${widget.deck.cards.length} flashcards',style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w800)),const SizedBox(height:6),Text('${widget.deck.cards.where((c)=>c.known>0).length} learned • ${widget.deck.cards.where((c)=>c.isDue).length} due',style:const TextStyle(color:Color(0xFFCAD6EA))),const SizedBox(height:18),FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:cyan,foregroundColor:navy),onPressed:widget.deck.cards.isEmpty?null:_study,icon:const Icon(Icons.play_arrow),label:const Text('Start learning'))])),
     const SizedBox(height:18),if(widget.deck.cards.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No cards in this deck yet.'))),
     ...widget.deck.cards.asMap().entries.map((e)=>Card(elevation:0,child:ListTile(title:Text(e.value.front,maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text(e.value.back,maxLines:1,overflow:TextOverflow.ellipsis),leading:CircleAvatar(child:Text('${e.key+1}')),trailing:Icon(e.value.known>0?Icons.check_circle:Icons.circle_outlined,color:e.value.known>0?Colors.green:null))))
   ]));
 }
 
 class StudyPage extends StatefulWidget {
-  final Deck deck; final VoidCallback onChanged;
-  const StudyPage({super.key,required this.deck,required this.onChanged});
+  final List<FlashCard> cards; final VoidCallback onChanged;
+  const StudyPage({super.key,required this.cards,required this.onChanged});
   @override State<StudyPage> createState()=>_StudyPageState();
 }
 class _StudyPageState extends State<StudyPage>{
-  int index=0;bool reveal=false;List<FlashCard> get cards=>widget.deck.cards;
+  int index=0;bool reveal=false;List<FlashCard> get cards=>widget.cards;
   @override Widget build(BuildContext context){
     if(cards.isEmpty)return const Scaffold(body:Center(child:Text('No cards to study.')));
     final c=cards[index];
@@ -109,5 +138,5 @@ class _StudyPageState extends State<StudyPage>{
       const SizedBox(height:18)
     ])));
   }
-  void _rate(bool known){final c=cards[index];c.reviews++;if(known)c.known++;widget.onChanged();if(index<cards.length-1){setState(() { index++; reveal = false; });}else{showDialog(context:context,builder:(x)=>AlertDialog(title:const Text('Session complete'),content:Text('You reviewed ${cards.length} cards.'),actions:[FilledButton(onPressed:(){Navigator.pop(x);Navigator.pop(context);},child:const Text('Done'))]));}}
+  void _rate(bool known){final c=cards[index];c.review(known);widget.onChanged();if(index<cards.length-1){setState(() { index++; reveal = false; });}else{showDialog(context:context,builder:(x)=>AlertDialog(title:const Text('Session complete'),content:Text('You reviewed ${cards.length} cards.'),actions:[FilledButton(onPressed:(){Navigator.pop(x);Navigator.pop(context);},child:const Text('Done'))]));}}
 }
