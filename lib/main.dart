@@ -109,10 +109,56 @@ class _DeckPageState extends State<DeckPage>{
     }
     Navigator.push(context,MaterialPageRoute(builder:(_)=>StudyPage(cards:due,onChanged:(){setState((){});widget.onChanged();}))).then((_){setState((){});widget.onChanged();});
   }
+  Future<void> _editCard(FlashCard card) async {
+    final front = TextEditingController(text: card.front);
+    final back = TextEditingController(text: card.back);
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit flashcard'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: front, decoration: const InputDecoration(labelText: 'Front / Question')),
+        const SizedBox(height: 10),
+        TextField(controller: back, maxLines: 3, decoration: const InputDecoration(labelText: 'Back / Answer')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+      ],
+    ));
+    if (ok == true && front.text.trim().isNotEmpty && back.text.trim().isNotEmpty) {
+      setState(() { card.front = front.text.trim(); card.back = back.text.trim(); });
+      widget.onChanged();
+    }
+  }
+  Future<void> _deleteCard(FlashCard card) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Delete flashcard?'),
+      content: Text('Delete "${card.front}"? This cannot be undone.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ));
+    if (ok == true) {
+      setState(() => widget.deck.cards.remove(card));
+      widget.onChanged();
+    }
+  }
+
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.deck.name),actions:[IconButton(onPressed:_add,icon:const Icon(Icons.add))]),floatingActionButton:FloatingActionButton.extended(onPressed:_add,icon:const Icon(Icons.add),label:const Text('Add card')),body:ListView(padding:const EdgeInsets.all(18),children:[
     Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(24)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('${widget.deck.cards.length} flashcards',style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w800)),const SizedBox(height:6),Text('${widget.deck.cards.where((c)=>c.known>0).length} learned • ${widget.deck.cards.where((c)=>c.isDue).length} due',style:const TextStyle(color:Color(0xFFCAD6EA))),const SizedBox(height:18),FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:cyan,foregroundColor:navy),onPressed:widget.deck.cards.isEmpty?null:_study,icon:const Icon(Icons.play_arrow),label:const Text('Start learning'))])),
     const SizedBox(height:18),if(widget.deck.cards.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(24),child:Text('No cards in this deck yet.'))),
-    ...widget.deck.cards.asMap().entries.map((e)=>Card(elevation:0,child:ListTile(title:Text(e.value.front,maxLines:2,overflow:TextOverflow.ellipsis),subtitle:Text(e.value.back,maxLines:1,overflow:TextOverflow.ellipsis),leading:CircleAvatar(child:Text('${e.key+1}')),trailing:Icon(e.value.known>0?Icons.check_circle:Icons.circle_outlined,color:e.value.known>0?Colors.green:null))))
+    ...widget.deck.cards.asMap().entries.map((e)=>Card(elevation:0,child:ListTile(
+      title:Text(e.value.front,maxLines:2,overflow:TextOverflow.ellipsis),
+      subtitle:Text(e.value.back,maxLines:1,overflow:TextOverflow.ellipsis),
+      leading:CircleAvatar(child:Text('${e.key+1}')),
+      trailing:PopupMenuButton<String>(
+        onSelected:(value){if(value=='edit')_editCard(e.value);if(value=='delete')_deleteCard(e.value);},
+        itemBuilder:(_)=>const [
+          PopupMenuItem(value:'edit',child:ListTile(leading:Icon(Icons.edit_outlined),title:Text('Edit'))),
+          PopupMenuItem(value:'delete',child:ListTile(leading:Icon(Icons.delete_outline),title:Text('Delete'))),
+        ],
+      ),
+    )))
   ]));
 }
 
