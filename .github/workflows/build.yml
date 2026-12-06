@@ -26,6 +26,8 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android,web,windows .
+      - name: Set Android app display name
+        run: sed -i 's/android:label="flashmind"/android:label="FlashMind"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: flutter build apk --release
