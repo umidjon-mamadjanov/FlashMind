@@ -109,5 +109,5 @@ class _StudyPageState extends State<StudyPage>{
       const SizedBox(height:18)
     ])));
   }
-  void _rate(bool known){final c=cards[index];c.reviews++;if(known)c.known++;widget.onChanged();if(index<cards.length-1){setState(()=>{index++,reveal=false});}else{showDialog(context:context,builder:(x)=>AlertDialog(title:const Text('Session complete'),content:Text('You reviewed ${cards.length} cards.'),actions:[FilledButton(onPressed:(){Navigator.pop(x);Navigator.pop(context);},child:const Text('Done'))]));}}
+  void _rate(bool known){final c=cards[index];c.reviews++;if(known)c.known++;widget.onChanged();if(index<cards.length-1){setState(() { index++; reveal = false; });}else{showDialog(context:context,builder:(x)=>AlertDialog(title:const Text('Session complete'),content:Text('You reviewed ${cards.length} cards.'),actions:[FilledButton(onPressed:(){Navigator.pop(x);Navigator.pop(context);},child:const Text('Done'))]));}}
 }
