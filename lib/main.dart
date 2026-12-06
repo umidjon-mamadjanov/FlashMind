@@ -102,8 +102,7 @@ class _HomePageState extends State<HomePage> {
       floatingActionButton:FloatingActionButton.extended(onPressed:_newDeck,icon:const Icon(Icons.add),label:const Text('New deck')),
       body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.fromLTRB(18,12,18,100),children:[
         Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(26)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          const Text('LEARN A LITTLE.
-REMEMBER A LOT.',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w900,height:1.15)),const SizedBox(height:8),const Text('Your knowledge, organized.',style:TextStyle(color:Color(0xFFCAD6EA))),const SizedBox(height:22),
+          const Text('LEARN A LITTLE.\nREMEMBER A LOT.',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w900,height:1.15)),const SizedBox(height:8),const Text('Your knowledge, organized.',style:TextStyle(color:Color(0xFFCAD6EA))),const SizedBox(height:22),
           Row(children:[_metric('DECKS','${decks.length}'),const SizedBox(width:28),_metric('CARDS','$total'),const SizedBox(width:28),_metric('LEARNED','$learned')]) ])),
         const SizedBox(height:22),
         TextField( onChanged:(v)=>setState(()=>query=v), decoration:InputDecoration(hintText:'Search your decks',prefixIcon:const Icon(Icons.search_rounded),filled:true,fillColor:dark?const Color(0xFF14223A):Colors.white,contentPadding:const EdgeInsets.symmetric(vertical:14),border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))),
