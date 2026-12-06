@@ -23,7 +23,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('New deck'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'English');
+    final deckNameField = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    expect(deckNameField, findsOneWidget);
+    await tester.enterText(deckNameField, 'English');
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(find.text('English'), findsOneWidget);
