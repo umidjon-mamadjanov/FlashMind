@@ -28,6 +28,23 @@ jobs:
       - run: flutter create --platforms=android,web,windows .
       - name: Set Android app display name
         run: sed -i 's/android:label="flashmind"/android:label="FlashMind"/' android/app/src/main/AndroidManifest.xml
+      - name: Configure persistent release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing KEYSTORE_BASE64 secret" && exit 1)
+          mkdir -p android/app/keystore
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore/flashmind-release.jks
+          cat > android/key.properties <<EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=keystore/flashmind-release.jks
+          EOF
+          python tool/configure_android_signing.py
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: flutter build apk --release
