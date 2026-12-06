@@ -19,3 +19,6 @@ flutter run
 Pushes to main trigger GitHub Actions builds. Download Android APK, Windows release, and Web output from workflow artifacts.
 
 All study data stays locally on the user's device/browser. No account or cloud sync is required.
+
+
+Initial cross-platform Flutter scaffold committed. Build artifacts are produced by GitHub Actions.
