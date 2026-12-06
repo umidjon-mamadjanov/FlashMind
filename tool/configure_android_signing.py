@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 kts = Path("android/app/build.gradle.kts")
 groovy = Path("android/app/build.gradle")
@@ -8,22 +7,22 @@ if not gradle.exists():
     raise SystemExit("Android app Gradle file was not generated")
 
 text = gradle.read_text()
-if kts == gradle:
-    imports = 'import java.io.FileInputStream\nimport java.util.Properties\n'
-    if "val keystoreProperties =" not in text:
-        text = imports + text
-        marker = 'android {'
-        block = '''
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-}
 
-'''
-        text = text.replace(marker, block + marker, 1)
-    if 'create("release")' not in text and 'getByName("release")' not in text:
-        signing = '''
+if gradle == kts:
+    if "val keystoreProperties =" not in text:
+        text = (
+            "import java.io.FileInputStream\n"
+            "import java.util.Properties\n\n"
+            "val keystoreProperties = Properties()\n"
+            "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+            "if (keystorePropertiesFile.exists()) {\n"
+            "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+            "}\n\n"
+            + text
+        )
+
+    if 'create("release")' not in text:
+        signing = """
     signingConfigs {
         create("release") {
             keyAlias = keystoreProperties["keyAlias"] as String
@@ -32,28 +31,30 @@ if (keystorePropertiesFile.exists()) {
             storePassword = keystoreProperties["storePassword"] as String
         }
     }
+"""
+        text = text.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
 
-'''
-        text = text.replace("    buildTypes {", signing + "    buildTypes {", 1)
-    release = re.search(r'release\s*\{', text)
-    if not release:
-        raise SystemExit("Could not find release build type")
-    pos = release.end()
-    text = text[:pos] + '\n            signingConfig = signingConfigs.getByName("release")' + text[pos:]
+    debug_line = 'signingConfig = signingConfigs.getByName("debug")'
+    release_line = 'signingConfig = signingConfigs.getByName("release")'
+    if release_line not in text:
+        if debug_line not in text:
+            raise SystemExit("Could not locate generated debug signing config in release build type")
+        text = text.replace(debug_line, release_line, 1)
 else:
-    imports = 'import java.util.Properties\n'
     if "keystoreProperties =" not in text:
-        text = imports + text
-        block = '''
-def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file('key.properties')
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-}
+        text = (
+            "import java.io.FileInputStream\n"
+            "import java.util.Properties\n\n"
+            "def keystoreProperties = new Properties()\n"
+            "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+            "if (keystorePropertiesFile.exists()) {\n"
+            "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+            "}\n\n"
+            + text
+        )
 
-'''
-        text = text.replace("android {", block + "android {", 1)
-    signing = '''
+    if "signingConfigs {" not in text:
+        signing = """
     signingConfigs {
         release {
             keyAlias keystoreProperties['keyAlias']
@@ -62,9 +63,15 @@ if (keystorePropertiesFile.exists()) {
             storePassword keystoreProperties['storePassword']
         }
     }
-'''
-    if "signingConfigs {" not in text:
-        text = text.replace("    buildTypes {", signing + "    buildTypes {", 1)
-    text = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.release', text, count=1)
+"""
+        text = text.replace("    buildTypes {", signing + "\n    buildTypes {", 1)
+
+    debug_line = "signingConfig signingConfigs.debug"
+    release_line = "signingConfig signingConfigs.release"
+    if release_line not in text:
+        if debug_line not in text:
+            raise SystemExit("Could not locate generated debug signing config in release build type")
+        text = text.replace(debug_line, release_line, 1)
 
 gradle.write_text(text)
+print(f"Configured release signing in {gradle}")
