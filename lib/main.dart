@@ -62,7 +62,7 @@ class LocalStore {
 
 class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState()=>_HomePageState(); }
 class _HomePageState extends State<HomePage> {
-  List<Deck> decks=[]; bool loading=true;
+  List<Deck> decks=[]; bool loading=true; String query='';
   int get total=>decks.fold(0,(n,d)=>n+d.cards.length);
   int get learned=>decks.fold(0,(n,d)=>n+d.cards.where((c)=>c.known>0).length);
   @override void initState(){super.initState();_load();}
@@ -104,9 +104,9 @@ class _HomePageState extends State<HomePage> {
         Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(26)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('LEARN A LITTLE.\nREMEMBER A LOT.',style:TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w900,height:1.15)),const SizedBox(height:8),const Text('Your knowledge, organized.',style:TextStyle(color:Color(0xFFCAD6EA))),const SizedBox(height:22),
           Row(children:[_metric('DECKS','${decks.length}'),const SizedBox(width:28),_metric('CARDS','$total'),const SizedBox(width:28),_metric('LEARNED','$learned')]) ])),
-        const SizedBox(height:25),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Your library',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800)),Text('${decks.length} decks')]),const SizedBox(height:12),
+        const SizedBox(height:22),\n        TextField( onChanged:(v)=>setState(()=>query=v), decoration:InputDecoration(hintText:'Search your decks',prefixIcon:const Icon(Icons.search_rounded),filled:true,fillColor:dark?const Color(0xFF14223A):Colors.white,contentPadding:const EdgeInsets.symmetric(vertical:14),border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))),\n        const SizedBox(height:22),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Your library',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800)),Text('${decks.where((d)=>d.name.toLowerCase().contains(query.toLowerCase())).length} decks')]),const SizedBox(height:12),
         if(decks.isEmpty)Container(padding:const EdgeInsets.all(28),decoration:BoxDecoration(color:dark?const Color(0xFF14223A):Colors.white,borderRadius:BorderRadius.circular(22)),child:Column(children:[const Icon(Icons.style_outlined,size:42,color:cyan),const SizedBox(height:12),const Text('No decks yet',style:TextStyle(fontWeight:FontWeight.w700,fontSize:17)),const SizedBox(height:5),const Text('Create your first deck and add a few cards.',textAlign:TextAlign.center),const SizedBox(height:14),FilledButton.icon(onPressed:_newDeck,icon:const Icon(Icons.add),label:const Text('Create deck'))]))
-        else ...decks.map((d) {
+        else if(decks.where((d)=>d.name.toLowerCase().contains(query.toLowerCase())).isEmpty) Container(padding:const EdgeInsets.all(24),child:const Center(child:Text('No matching decks found.'))),\n        else ...decks.where((d)=>d.name.toLowerCase().contains(query.toLowerCase())).map((d) {
           final learnedInDeck = d.cards.where((c) => c.known > 0).length;
           final progress = d.cards.isEmpty ? 0.0 : learnedInDeck / d.cards.length;
           return Card(
