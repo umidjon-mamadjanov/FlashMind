@@ -12,5 +12,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon/flashmind.png
+  web:
+    generate: true
+    image_path: assets/icon/flashmind.png
+    background_color: "#061A4B"
+    theme_color: "#061A4B"
+  windows:
+    generate: true
+    image_path: assets/icon/flashmind.png
+    icon_size: 256
